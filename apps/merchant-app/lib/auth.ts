@@ -1,0 +1,84 @@
+import GoogleProvider from "next-auth/providers/google";
+import GitHubProvider from "next-auth/providers/github";
+import db from "@repo/db/client";
+import type { Account } from "next-auth"
+import type { User } from "next-auth"
+
+export const authOptions = {
+  providers: [
+    GoogleProvider({
+      clientId: process.env.GOOGLE_CLIENT_ID || "",
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET || ""
+    }),
+    GitHubProvider({
+      clientId: process.env.GITHUB_CLIENT_ID || "",
+      clientSecret: process.env.GITHUB_CLIENT_SECRET || ""
+    })
+  ],
+  callbacks: {
+    async signIn({ user, account }: {
+      user: {
+        email: string;
+        name: string
+      },
+      account: {
+        provider: "google" | "github"
+      }
+    }) {
+      console.log("hi signin")
+      if (!user || !user.email) {
+        return false;
+      }
+
+      await db.merchant.upsert({
+        select: {
+          id: true
+        },
+        where: {
+          email: user.email
+        },
+        create: {
+          email: user.email,
+          name: user.name,
+          auth_type: account.provider === "google" ? "Google" : "Github" // Use a prisma type here
+        },
+        update: {
+          name: user.name,
+          auth_type: account.provider === "google" ? "Google" : "Github" // Use a prisma type here
+        }
+      });
+
+      return true;
+    }
+
+    // async signIn({ user, account }: { user: User; account: Account | null }) {
+    //   console.log("hi signin")
+
+    //   // Handle nullable types properly
+    //   if (!user?.email || !user?.name || !account?.provider) {
+    //     return false;
+    //   }
+
+    //   await db.merchant.upsert({
+    //     select: {
+    //       id: true
+    //     },
+    //     where: {
+    //       email: user.email
+    //     },
+    //     create: {
+    //       email: user.email,
+    //       name: user.name,
+    //       auth_type: account.provider === "google" ? "Google" : "Github"
+    //     },
+    //     update: {
+    //       name: user.name,
+    //       auth_type: account.provider === "google" ? "Google" : "Github"
+    //     }
+    //   });
+
+    //   return true;
+    // }
+  },
+  secret: process.env.NEXTAUTH_SECRET || "secret"
+}
